@@ -42,6 +42,27 @@ export function createApp() {
   // logs
   app.use(morgan("dev"));
 
+  // robots.txt — keep crawlers off the API host entirely.
+  //
+  // WHY (measured 2026-12-11): the Search Console property is
+  // `sc-domain:vuexamprep.com`, a DOMAIN property, so it covers EVERY subdomain
+  // including this one. URL Inspection confirms Google has crawled
+  // https://api.vuexamprep.com/ (last crawl 2026-07-09) and got a 404, and the
+  // Northflank access log shows repeated `GET /robots.txt 404` from crawlers.
+  //
+  // That matters because crawl budget is this site's binding constraint: the
+  // Crawl Stats report shows 13% of all Googlebot requests returning 404 and only
+  // 14% of crawl going to discovery, while 1,319 handout part pages have never
+  // been fetched at all. Every request Googlebot spends probing an API host is a
+  // request not spent discovering a content page.
+  //
+  // Mounted BEFORE cookieParser/csrfGuard/identifyUser/globalLimiter on purpose:
+  // a crawler fetching robots.txt should not touch auth middleware or consume the
+  // shared rate-limit bucket. GET only; anything else falls through to the 404.
+  app.get("/robots.txt", (_req, res) => {
+    res.type("text/plain").send("User-agent: *\nDisallow: /\n");
+  });
+
   // cookie
   app.use(cookieParser());
 
